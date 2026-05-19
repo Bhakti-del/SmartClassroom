@@ -54,7 +54,7 @@ SmartClassroom replaces manual roll calls with a real-time face recognition pipe
 
    ┌─────────────────────────┐
    │   Timetable Service      │
-   │  Java/Spring Boot (8083) │
+   │    Streamlit (8501)      │
    └─────────────────────────┘
 ```
 
@@ -70,7 +70,7 @@ All services run as Docker containers orchestrated via Docker Compose.
 | Backend API | Python 3.11+, FastAPI, Pydantic |
 | AI / ML | PyTorch, FaceNet (InceptionResnetV1 / VGGFace2), MTCNN |
 | Database | MySQL 8 |
-| Timetable | Java, Spring Boot |
+| Timetable | Python, Streamlit |
 | Infrastructure | Docker, Docker Compose, Nginx |
 
 ---

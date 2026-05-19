@@ -6,6 +6,71 @@ import mysql.connector
 from app.db.session import get_connection
 
 
+def init_timetable_db():
+    """Initialize the mapping table in the timetable database with retries."""
+    host = os.getenv("TIMETABLE_DB_HOST", os.getenv("DB_HOST", "db"))
+    port = int(os.getenv("TIMETABLE_DB_PORT", os.getenv("DB_PORT", "3306")))
+    user = os.getenv("TIMETABLE_DB_USER", os.getenv("DB_USER", "root"))
+    password = os.getenv("TIMETABLE_DB_PASSWORD", os.getenv("DB_PASSWORD", ""))
+    database = os.getenv("TIMETABLE_DB_NAME", os.getenv("DB_NAME", "timetable_db"))
+
+    # If host is "db", we might need to wait for it
+    attempts = 5
+    conn = None
+    for i in range(attempts):
+        try:
+            conn = mysql.connector.connect(
+                host=host,
+                port=port,
+                user=user,
+                password=password,
+            )
+            if conn:
+                break
+        except Exception:
+            if i < attempts - 1:
+                time.sleep(2)
+            continue
+
+    if not conn:
+        print("Warning: Could not connect to timetable database server for initialization")
+        return
+
+    try:
+        cursor = conn.cursor()
+        cursor.execute(f"CREATE DATABASE IF NOT EXISTS {database}")
+        cursor.execute(f"USE {database}")
+        
+        cursor.execute(
+            """
+            CREATE TABLE IF NOT EXISTS smartclassroom_class_section_map (
+                id BIGINT AUTO_INCREMENT PRIMARY KEY,
+                smart_class_id VARCHAR(64) NOT NULL,
+                section_id BIGINT NOT NULL,
+                notes TEXT NULL,
+                is_active TINYINT(1) NOT NULL DEFAULT 1,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+                UNIQUE KEY uq_smart_class_section (smart_class_id, section_id),
+                INDEX idx_smart_class (smart_class_id),
+                INDEX idx_section (section_id),
+                INDEX idx_is_active (is_active)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+            """
+        )
+
+        try:
+            cursor.execute("ALTER TABLE smartclassroom_class_section_map ADD COLUMN notes TEXT NULL AFTER section_id")
+        except Exception:
+            pass
+        conn.commit()
+        cursor.close()
+        conn.close()
+        print(f"Timetable DB mapping table initialized in '{database}'")
+    except Exception as e:
+        print(f"Warning: Could not initialize timetable mapping table: {e}")
+
+
 def init():
     host = os.getenv("DB_HOST", "db")
     port = int(os.getenv("DB_PORT", "3306"))
@@ -266,3 +331,4 @@ def init():
     conn.close()
 
     print("DB initialized")
+    init_timetable_db()

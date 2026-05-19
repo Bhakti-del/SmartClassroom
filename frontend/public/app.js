@@ -107,18 +107,23 @@ function pretty(data) {
 }
 
 async function getJson(url) {
-  const res = await fetch(url);
-  const text = await res.text();
-  let body;
   try {
-    body = JSON.parse(text);
-  } catch {
-    body = { raw: text };
+    const res = await fetch(url);
+    const text = await res.text();
+    let body;
+    try {
+      body = JSON.parse(text);
+    } catch {
+      body = { raw: text };
+    }
+    if (!res.ok) {
+      throw new Error(`HTTP ${res.status}: ${pretty(body)}`);
+    }
+    return body;
+  } catch (error) {
+    console.error(`Fetch failed for ${url}:`, error);
+    throw error;
   }
-  if (!res.ok) {
-    throw new Error(pretty(body));
-  }
-  return body;
 }
 
 async function loadHealth() {
@@ -169,24 +174,29 @@ async function loadHealth() {
 }
 
 async function postMultipart(url, formData) {
-  const res = await fetch(url, {
-    method: "POST",
-    body: formData,
-  });
-
-  const text = await res.text();
-  let body;
   try {
-    body = JSON.parse(text);
-  } catch {
-    body = { raw: text };
-  }
+    const res = await fetch(url, {
+      method: "POST",
+      body: formData,
+    });
 
-  if (!res.ok) {
-    throw new Error(pretty(body));
-  }
+    const text = await res.text();
+    let body;
+    try {
+      body = JSON.parse(text);
+    } catch {
+      body = { raw: text };
+    }
 
-  return body;
+    if (!res.ok) {
+      throw new Error(`HTTP ${res.status}: ${pretty(body)}`);
+    }
+
+    return body;
+  } catch (error) {
+    console.error(`Post failed for ${url}:`, error);
+    throw error;
+  }
 }
 
 async function ensureCamera() {
@@ -1071,9 +1081,78 @@ document.getElementById("downloadReportBtn").addEventListener("click", () => {
   URL.revokeObjectURL(url);
 });
 
+async function loadTimetableSections() {
+  const select = document.getElementById("mappingSectionSelect");
+  if (!select) return;
+
+  try {
+    const sections = await getJson("/api/backend/timetable/sections");
+    select.innerHTML = '<option value="">Select section</option>';
+    sections.forEach((s) => {
+      const opt = document.createElement("option");
+      opt.value = s.id;
+      opt.textContent = `${s.name} (Sem ${s.sem_number}, ${s.dept_name})`;
+      select.appendChild(opt);
+    });
+  } catch (error) {
+    console.error("Unable to load sections:", error);
+  }
+}
+
+async function loadClassSectionMappings() {
+  const rows = document.getElementById("mappingRows");
+  if (!rows) return;
+
+  try {
+    const mappings = await getJson("/api/backend/timetable/class-section-mappings");
+    rows.innerHTML = "";
+    if (mappings.length === 0) {
+      rows.innerHTML = "<tr><td colspan='3'>No mappings found</td></tr>";
+      return;
+    }
+    mappings.forEach((m) => {
+      const row = document.createElement("tr");
+      row.innerHTML = `
+        <td>${m.smart_class_id}</td>
+        <td>${m.section_id}</td>
+        <td><span class="status-pill status-ok">Active</span></td>
+      `;
+      rows.appendChild(row);
+    });
+  } catch (error) {
+    rows.innerHTML = "<tr><td colspan='3'>Error loading mappings</td></tr>";
+  }
+}
+
+document.getElementById("mappingCreateForm")?.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const output = document.getElementById("mappingOutput");
+  try {
+    const payload = {
+      smart_class_id: document.getElementById("mappingClassId").value.trim(),
+      section_id: parseInt(document.getElementById("mappingSectionSelect").value),
+    };
+    const res = await fetch("/api/backend/timetable/class-section-mappings", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const result = await res.json();
+    output.textContent = pretty(result);
+    if (res.ok) {
+      e.target.reset();
+      await loadClassSectionMappings();
+    }
+  } catch (error) {
+    output.textContent = `Error: ${error.message || error}`;
+  }
+});
+
 (async function init() {
   wireSchedulerLinks();
   await loadHealth();
   await loadSessionRoomOptions();
+  await loadTimetableSections();
+  await loadClassSectionMappings();
   await loadAttendance();
 })();

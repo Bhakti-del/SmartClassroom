@@ -287,6 +287,33 @@
       </article>
 
       <article class="card management-card">
+        <h2>Mapping Manager (Class ↔ Timetable)</h2>
+        <p class="helper">Link SmartClassroom Class IDs to Timetable Sections to enable autonomous room-based sessions.</p>
+        <form id="mappingCreateForm">
+          <label>SmartClass Class ID</label>
+          <input id="mappingClassId" type="text" placeholder="CS101-A" required />
+          <label>Timetable Section</label>
+          <select id="mappingSectionSelect" required>
+            <option value="">Select section</option>
+          </select>
+          <button class="btn btn-primary" type="submit">Save Mapping</button>
+        </form>
+        <div class="table-wrap" style="margin-top: 1rem; max-height: 200px; overflow-y: auto;">
+          <table style="font-size: 0.85rem;">
+            <thead>
+              <tr>
+                <th>Class ID</th>
+                <th>Section ID</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="mappingRows"></tbody>
+          </table>
+        </div>
+        <pre id="mappingOutput" class="payload"></pre>
+      </article>
+
+      <article class="card management-card">
         <h2>Timetable Scheduler</h2>
         <p class="helper">Manage rooms, sections, subjects, slots, and generated timetables in the separate scheduler service.</p>
         <a id="openSchedulerSectionLink" class="btn btn-primary" href="http://localhost:8501" target="_blank" rel="noreferrer">Open Scheduler</a>
